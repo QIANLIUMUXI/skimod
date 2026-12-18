@@ -1,0 +1,220 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <mpi.h>
+
+#define EPS_ITER 1e-6
+#define MAX_ITER 100000
+
+// Вариант 2: треугольник A(0,0) B(1,0) C(-1,1)
+static int in_triangle(double x, double y)
+{
+    if(y >= 0.0 && y <= (-x + 1.0) && y <= (2.0*x + 2.0))
+        return 1;
+    return 0;
+}
+
+// v0(x,y) = sin(x+y)
+static double v0(double x, double y)
+{
+    return sin(x + y);
+}
+
+int main(int argc, char** argv)
+{
+    int rank, size;
+    MPI_Init(&argc, &argv);
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    MPI_Comm_size(MPI_COMM_WORLD, &size);
+
+    if(argc !=3){
+        if(rank==0) printf("Usage: ./mpi_fict M N\n");
+        MPI_Abort(MPI_COMM_WORLD,1);
+    }
+    int M = atoi(argv[1]);
+    int N = atoi(argv[2]);
+
+    // ===== Двумерное разбиение доменов px * py = size =====
+    int px=1, py=size;
+    double best_err = 1e12;
+    for(int i=1;i<=size;i++){
+        if(size%i!=0) continue;
+        int j = size / i;
+        double rx = (double)M / i;
+        double ry = (double)N / j;
+        double rat = rx / ry;
+        if(rat >=0.5 && rat <=2.0){
+            if(fabs(rat-1.0) < best_err){
+                best_err = fabs(rat-1.0);
+                px = i;
+                py = j;
+            }
+        }
+    }
+    int ix = rank % px;
+    int iy = rank / px;
+
+    // Разбиение по X
+    int remx = M % px;
+    int local_M = M / px + (ix < remx ? 1 : 0);
+    int start_i = ix*(M/px) + (ix<remx ? ix : remx);
+
+    // Разбиение по Y
+    int remy = N % py;
+    int local_N = N / py + (iy < remy ? 1 : 0);
+    int start_j = iy*(N/py) + (iy<remy ? iy : remy);
+
+    // Соседи
+    int left  = (ix>0)      ? (iy*px + ix-1) : MPI_PROC_NULL;
+    int right = (ix<px-1)   ? (iy*px + ix+1) : MPI_PROC_NULL;
+    int down  = (iy>0)      ? ((iy-1)*px + ix) : MPI_PROC_NULL;
+    int up    = (iy<py-1)   ? ((iy+1)*px + ix) : MPI_PROC_NULL;
+
+    // Общая прямоугольная область Π для варианта 2
+    const double XMIN = -1.0, XMAX = 1.0;
+    const double YMIN =  0.0, YMAX = 1.0;
+    double h1 = (XMAX - XMIN)/M;
+    double h2 = (YMAX - YMIN)/N;
+    double hmax = (h1>h2) ? h1 : h2;
+    double eps = hmax * hmax;
+    double Q_fict = 1.0/(eps*eps);
+
+    // Локальная сетка + halo (по 1 слою со всех сторон)
+    int lm = local_M + 2;
+    int ln = local_N + 2;
+    double *w  = calloc(lm*ln, sizeof(double));
+    double *r  = calloc(lm*ln, sizeof(double));
+    double *z  = calloc(lm*ln, sizeof(double));
+    double *p  = calloc(lm*ln, sizeof(double));
+    double *Ap = calloc(lm*ln, sizeof(double));
+    double *D  = calloc(lm*ln, sizeof(double));
+
+    // Инициализация Q_ij, D_ij, правая часть B_ij
+    for(int jj=1; jj<=local_N; jj++){
+        int gj = start_j + jj;
+        double y = YMIN + (gj + 0.5)*h2;
+        for(int ii=1; ii<=local_M; ii++){
+            int gi = start_i + ii;
+            double x = XMIN + (gi + 0.5)*h1;
+            int inside = in_triangle(x,y);
+            double Qij = inside ? 0.0 : Q_fict;
+            double fij = inside ? 1.0 : 0.0;
+            double v0val = v0(x,y);
+
+            D[jj*lm + ii] = (2.0/(h1*h1)) + (2.0/(h2*h2)) + Qij;
+            r[jj*lm + ii] = fij + Qij * v0val;
+        }
+    }
+
+    double t0 = MPI_Wtime();
+    int iter;
+    double dot_zr, dot_zr_old, dot_Ap_p;
+
+    // z^{(0)} = D^{-1} r^{(0)}
+    for(int jj=1;jj<=local_N;jj++)
+        for(int ii=1;ii<=local_M;ii++)
+            z[jj*lm+ii] = r[jj*lm+ii] / D[jj*lm+ii];
+
+    double loc_zr = 0.0;
+    for(int jj=1;jj<=local_N;jj++)
+        for(int ii=1;ii<=local_M;ii++)
+            loc_zr += z[jj*lm+ii] * r[jj*lm+ii];
+    loc_zr *= h1*h2;
+    MPI_Allreduce(&loc_zr, &dot_zr, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+
+    for(int jj=1;jj<=local_N;jj++)
+        for(int ii=1;ii<=local_M;ii++)
+            p[jj*lm+ii] = z[jj*lm+ii];
+
+    for(iter=0; iter<MAX_ITER; iter++)
+    {
+        MPI_Status stat;
+
+        // ---- Обмен по Y: вверх‑вниз (строки) ----
+        if(down != MPI_PROC_NULL){
+            MPI_Sendrecv( &p[1*lm + 1], local_M, MPI_DOUBLE, down, 20,
+                          &p[(local_N+1)*lm + 1], local_M, MPI_DOUBLE, down, 21,
+                          MPI_COMM_WORLD, &stat);
+        }
+        if(up != MPI_PROC_NULL){
+            MPI_Sendrecv( &p[local_N*lm + 1], local_M, MPI_DOUBLE, up, 21,
+                          &p[0*lm + 1], local_M, MPI_DOUBLE, up, 20,
+                          MPI_COMM_WORLD, &stat);
+        }
+
+        // ---- Обмен по X: лево‑право, по столбцам ----
+        if(left != MPI_PROC_NULL){
+            for(int jj=1; jj<=local_N; jj++){
+                MPI_Sendrecv( &p[jj*lm + 1], 1, MPI_DOUBLE, left, 30+jj,
+                              &p[jj*lm + local_M+1], 1, MPI_DOUBLE, left, 40+jj,
+                              MPI_COMM_WORLD, &stat);
+            }
+        }
+        if(right != MPI_PROC_NULL){
+            for(int jj=1; jj<=local_N; jj++){
+                MPI_Sendrecv( &p[jj*lm + local_M], 1, MPI_DOUBLE, right, 40+jj,
+                              &p[jj*lm + 0], 1, MPI_DOUBLE, right, 30+jj,
+                              MPI_COMM_WORLD, &stat);
+            }
+        }
+
+        double loc_Ap_p = 0.0;
+        for(int jj=1;jj<=local_N;jj++){
+            int gj = start_j + jj;
+            double y = YMIN + (gj+0.5)*h2;
+            for(int ii=1;ii<=local_M;ii++){
+                int gi = start_i + ii;
+                double x = XMIN + (gi+0.5)*h1;
+                int inside = in_triangle(x,y);
+                double Qij = inside ? 0.0 : Q_fict;
+
+                double d2x = ( p[jj*lm+ii+1] - 2.0*p[jj*lm+ii] + p[jj*lm+ii-1] )/(h1*h1);
+                double d2y = ( p[(jj+1)*lm+ii] - 2.0*p[jj*lm+ii] + p[(jj-1)*lm+ii] )/(h2*h2);
+                Ap[jj*lm+ii] = - (d2x + d2y) + Qij * p[jj*lm+ii];
+                loc_Ap_p += Ap[jj*lm+ii] * p[jj*lm+ii];
+            }
+        }
+        loc_Ap_p *= h1*h2;
+        MPI_Allreduce(&loc_Ap_p, &dot_Ap_p, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+
+        double alpha = dot_zr / dot_Ap_p;
+
+        for(int jj=1;jj<=local_N;jj++){
+            for(int ii=1;ii<=local_M;ii++){
+                w[jj*lm+ii] += alpha * p[jj*lm+ii];
+                r[jj*lm+ii] -= alpha * Ap[jj*lm+ii];
+            }
+        }
+
+        for(int jj=1;jj<=local_N;jj++)
+            for(int ii=1;ii<=local_M;ii++)
+                z[jj*lm+ii] = r[jj*lm+ii] / D[jj*lm+ii];
+
+        dot_zr_old = dot_zr;
+        loc_zr = 0.0;
+        for(int jj=1;jj<=local_N;jj++)
+            for(int ii=1;ii<=local_M;ii++)
+                loc_zr += z[jj*lm+ii] * r[jj*lm+ii];
+        loc_zr *= h1*h2;
+        MPI_Allreduce(&loc_zr, &dot_zr, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+
+        if(fabs(dot_zr) < EPS_ITER*EPS_ITER) break;
+
+        double beta = dot_zr / dot_zr_old;
+        for(int jj=1;jj<=local_N;jj++)
+            for(int ii=1;ii<=local_M;ii++)
+                p[jj*lm+ii] = z[jj*lm+ii] + beta * p[jj*lm+ii];
+    }
+    double t1 = MPI_Wtime();
+
+    if(rank == 0){
+        printf("==== MPI Fictitious domain Variant2 ====\n");
+        printf("Grid M=%d N=%d  px=%d py=%d  procs=%d\n", M,N,px,py,size);
+        printf("Iterations: %d\n", iter);
+        printf("Wall time(s): %.6f\n", t1-t0);
+    }
+
+    free(w); free(r); free(z); free(p); free(Ap); free(D);
+    MPI_Finalize();
+    return 0;
+}

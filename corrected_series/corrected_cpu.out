@@ -1,0 +1,102 @@
+Sender: LSF System <lsfadmin@polus-c3-ib.bmc.hpc.cs.msu.ru>
+Subject: Job 1669070: <corrected_cpu> in cluster <MSUCluster> Done
+
+Job <corrected_cpu> was submitted from host <polus-ib.bmc.hpc.cs.msu.ru> by user <edu-cmc-skmodel26-611-15> in cluster <MSUCluster> at Fri Dec 18 14:33:34 2026
+Job was executed on host(s) <20*polus-c3-ib.bmc.hpc.cs.msu.ru>, in queue <short>, as user <edu-cmc-skmodel26-611-15> in cluster <MSUCluster> at Fri Dec 18 14:43:56 2026
+</home_edu/edu-cmc-skmodel26-611/edu-cmc-skmodel26-611-15> was used as the home directory.
+</home_edu/edu-cmc-skmodel26-611/edu-cmc-skmodel26-611-15/corrected_series> was used as the working directory.
+Started at Fri Dec 18 14:43:56 2026
+Terminated at Fri Dec 18 14:44:07 2026
+Results reported at Fri Dec 18 14:44:07 2026
+
+Your job looked like:
+
+------------------------------------------------------------
+# LSBATCH: User input
+#!/bin/bash
+#BSUB -J corrected_cpu
+#BSUB -q short
+#BSUB -n 20
+#BSUB -R "span[hosts=1]"
+#BSUB -W 00:15
+#BSUB -o corrected_cpu.out
+#BSUB -e corrected_cpu.err
+set -e
+source /polusfs/setenv/setup.SMPI
+export OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+
+echo '=== OpenMP 20 ==='
+OMP_NUM_THREADS=20 ./aligned_omp 800 800
+
+echo '=== MPI 20 ==='
+OMP_NUM_THREADS=1 mpiexec -np 20 ./aligned_mpi_gcc 800 800
+
+echo '=== MPI 4 x OpenMP 5 ==='
+OMP_NUM_THREADS=5 mpiexec -bind-to none -np 4 ./aligned_mpi_omp_gcc 800 800
+
+------------------------------------------------------------
+
+Successfully completed.
+
+Resource usage summary:
+
+    CPU time :                                   158.36 sec.
+    Max Memory :                                 267 MB
+    Average Memory :                             201.00 MB
+    Total Requested Memory :                     -
+    Delta Memory :                               -
+    Max Swap :                                   -
+    Max Processes :                              8
+    Max Threads :                                37
+    Run time :                                   11 sec.
+    Turnaround time :                            633 sec.
+
+The output (if any) follows:
+
+=== OpenMP 20 ===
+Validation physical interior: relative L2 residual 5.972392081097e-10; max abs residual 7.511699939755e-05
+Aligned fictitious-domain PCG, variant 2
+Grid: M=800 N=800; ranks=1; decomposition=1x1
+OpenMP threads/rank: 20
+Iterations: 1454
+Relative preconditioned residual: 4.121172580590e-14
+Solution checksum: 7.735532767896877e-01 7.913617360197638e-01
+Initialization time: 0.011859 s
+Solve time: 3.479619 s
+Recursive physical residual RMS: 9.981841483102e-06; converged: yes
+Rank 0 loop phases: matvec+local dot 1.574282 s; update+local dot 1.584775 s; direction 0.317203 s
+Rank 0 cleanup: 0.000699 s
+Rank 0 process elapsed including MPI finalize: 3.501986 s
+=== MPI 20 ===
+Aligned fictitious-domain PCG, variant 2
+Grid: M=800 N=800; ranks=20; decomposition=5x4
+Iterations: 1454
+Relative preconditioned residual: 4.121172580589e-14
+Solution checksum: 7.735532767896761e-01 7.913617360197633e-01
+Initialization max-rank time: 0.004938 s
+Solve max-rank time: 2.466854 s
+Communication+reductions max-rank time: 1.247293 s
+Recursive physical residual RMS: 9.981841483100e-06; converged: yes
+Rank 0 loop phases: matvec+local dot 0.707711 s; update+local dot 0.478728 s; direction 0.047976 s
+Rank 0 cleanup: 0.000203 s
+Rank 0 process elapsed including MPI finalize: 2.787293 s
+=== MPI 4 x OpenMP 5 ===
+Aligned fictitious-domain PCG, variant 2
+Grid: M=800 N=800; ranks=4; decomposition=2x2
+OpenMP threads/rank: 5
+Iterations: 1454
+Relative preconditioned residual: 4.121172580569e-14
+Solution checksum: 7.735532767896816e-01 7.913617360197577e-01
+Initialization max-rank time: 0.008953 s
+Solve max-rank time: 3.627631 s
+Communication+reductions max-rank time: 0.435635 s
+Recursive physical residual RMS: 9.981841483052e-06; converged: yes
+Rank 0 loop phases: matvec+local dot 1.569711 s; update+local dot 1.429452 s; direction 0.255730 s
+Rank 0 cleanup: 0.000342 s
+Rank 0 process elapsed including MPI finalize: 3.749358 s
+
+
+PS:
+
+Read file <corrected_cpu.err> for stderr output of this job.
+

@@ -1,0 +1,153 @@
+Sender: LSF System <lsfadmin@polus-c3-ib.bmc.hpc.cs.msu.ru>
+Subject: Job 1669087: <corrected_final> in cluster <MSUCluster> Done
+
+Job <corrected_final> was submitted from host <polus-ib.bmc.hpc.cs.msu.ru> by user <edu-cmc-skmodel26-611-15> in cluster <MSUCluster> at Fri Dec 18 14:49:13 2026
+Job was executed on host(s) <20*polus-c3-ib.bmc.hpc.cs.msu.ru>, in queue <short>, as user <edu-cmc-skmodel26-611-15> in cluster <MSUCluster> at Fri Dec 18 14:49:44 2026
+</home_edu/edu-cmc-skmodel26-611/edu-cmc-skmodel26-611-15> was used as the home directory.
+</home_edu/edu-cmc-skmodel26-611/edu-cmc-skmodel26-611-15/corrected_series> was used as the working directory.
+Started at Fri Dec 18 14:49:44 2026
+Terminated at Fri Dec 18 14:50:18 2026
+Results reported at Fri Dec 18 14:50:18 2026
+
+Your job looked like:
+
+------------------------------------------------------------
+# LSBATCH: User input
+#!/bin/bash
+#BSUB -J corrected_final
+#BSUB -q short
+#BSUB -n 20
+#BSUB -R "span[hosts=1]"
+#BSUB -W 00:15
+#BSUB -o corrected_final.out
+#BSUB -e corrected_final.err
+set -e
+source /polusfs/setenv/setup.SMPI
+export OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+
+echo '=== CPU topology ==='
+lscpu
+grep Cpus_allowed_list /proc/self/status
+if command -v ppc64_cpu >/dev/null 2>&1; then
+    ppc64_cpu --smt
+fi
+
+echo '=== Sequential ==='
+./aligned_seq 800 800
+
+echo '=== OpenMP 20 ==='
+OMP_NUM_THREADS=20 OMP_PLACES=cores OMP_PROC_BIND=spread \
+    ./aligned_omp 800 800
+
+echo '=== MPI 20 ==='
+OMP_NUM_THREADS=1 mpiexec -np 20 -map-by core -bind-to core \
+    ./aligned_mpi_gcc 800 800
+
+echo '=== MPI 20 x OpenMP 8 ==='
+OMP_NUM_THREADS=8 OMP_PLACES=threads OMP_PROC_BIND=close \
+    mpiexec -np 20 -map-by core -bind-to core -report-bindings \
+    ./aligned_mpi_omp_gcc 800 800
+
+------------------------------------------------------------
+
+Successfully completed.
+
+Resource usage summary:
+
+    CPU time :                                   216.79 sec.
+    Max Memory :                                 45 MB
+    Average Memory :                             23.29 MB
+    Total Requested Memory :                     -
+    Delta Memory :                               -
+    Max Swap :                                   -
+    Max Processes :                              4
+    Max Threads :                                5
+    Run time :                                   34 sec.
+    Turnaround time :                            65 sec.
+
+The output (if any) follows:
+
+=== CPU topology ===
+Architecture:          ppc64le
+Byte Order:            Little Endian
+CPU(s):                160
+On-line CPU(s) list:   0-3,8-11,16-19,24-27,32-35,40-43,48-51,56-59,64-67,72-75,80-83,88-91,96-99,104-107,112-115,120-123,128-131,136-139,144-147,152-155
+Off-line CPU(s) list:  4-7,12-15,20-23,28-31,36-39,44-47,52-55,60-63,68-71,76-79,84-87,92-95,100-103,108-111,116-119,124-127,132-135,140-143,148-151,156-159
+Thread(s) per core:    4
+Core(s) per socket:    10
+Socket(s):             2
+NUMA node(s):          2
+Model:                 1.0 (pvr 004c 0100)
+Model name:            POWER8NVL (raw), altivec supported
+CPU max MHz:           4023.0000
+CPU min MHz:           2061.0000
+Hypervisor vendor:     (null)
+Virtualization type:   full
+L1d cache:             64K
+L1i cache:             32K
+L2 cache:              512K
+L3 cache:              8192K
+NUMA node0 CPU(s):     0-3,8-11,16-19,24-27,32-35,40-43,48-51,56-59,64-67,72-75
+NUMA node1 CPU(s):     80-83,88-91,96-99,104-107,112-115,120-123,128-131,136-139,144-147,152-155
+Cpus_allowed_list:	0-159
+SMT=4
+=== Sequential ===
+Validation physical interior: relative L2 residual 5.972395274511e-10; max abs residual 7.511754118639e-05
+Aligned fictitious-domain PCG, variant 2
+Grid: M=800 N=800; ranks=1; decomposition=1x1
+Iterations: 1454
+Relative preconditioned residual: 4.121172580863e-14
+Solution checksum: 7.735532767896183e-01 7.913617360197517e-01
+Initialization time: 0.033919 s
+Solve time: 26.661489 s
+Recursive physical residual RMS: 9.981841483766e-06; converged: yes
+Rank 0 loop phases: matvec+local dot 15.119090 s; update+local dot 9.871490 s; direction 1.669256 s
+Rank 0 cleanup: 0.000729 s
+Rank 0 process elapsed including MPI finalize: 26.711760 s
+=== OpenMP 20 ===
+Validation physical interior: relative L2 residual 5.972391713321e-10; max abs residual 7.511598687415e-05
+Aligned fictitious-domain PCG, variant 2
+Grid: M=800 N=800; ranks=1; decomposition=1x1
+OpenMP threads/rank: 20
+Iterations: 1454
+Relative preconditioned residual: 4.121172580590e-14
+Solution checksum: 7.735532767896877e-01 7.913617360197640e-01
+Initialization time: 0.003279 s
+Solve time: 1.882180 s
+Recursive physical residual RMS: 9.981841483103e-06; converged: yes
+Rank 0 loop phases: matvec+local dot 0.745714 s; update+local dot 0.922943 s; direction 0.210968 s
+Rank 0 cleanup: 0.000687 s
+Rank 0 process elapsed including MPI finalize: 1.894182 s
+=== MPI 20 ===
+Aligned fictitious-domain PCG, variant 2
+Grid: M=800 N=800; ranks=20; decomposition=5x4
+Iterations: 1454
+Relative preconditioned residual: 4.121172580589e-14
+Solution checksum: 7.735532767896761e-01 7.913617360197633e-01
+Initialization max-rank time: 0.002422 s
+Solve max-rank time: 1.275469 s
+Communication+reductions max-rank time: 0.101874 s
+Recursive physical residual RMS: 9.981841483100e-06; converged: yes
+Rank 0 loop phases: matvec+local dot 0.673532 s; update+local dot 0.467950 s; direction 0.046354 s
+Rank 0 cleanup: 0.000178 s
+Rank 0 process elapsed including MPI finalize: 1.559994 s
+=== MPI 20 x OpenMP 8 ===
+Aligned fictitious-domain PCG, variant 2
+Grid: M=800 N=800; ranks=20; decomposition=5x4
+OpenMP threads/rank: 8
+Iterations: 1454
+Relative preconditioned residual: 4.121172580579e-14
+Solution checksum: 7.735532767896875e-01 7.913617360197690e-01
+Initialization max-rank time: 0.002512 s
+Solve max-rank time: 1.757687 s
+Communication+reductions max-rank time: 0.218362 s
+Recursive physical residual RMS: 9.981841483075e-06; converged: yes
+Rank 0 loop phases: matvec+local dot 0.720894 s; update+local dot 0.659526 s; direction 0.159272 s
+Rank 0 cleanup: 0.000156 s
+Rank 0 process elapsed including MPI finalize: 2.116996 s
+
+
+PS:
+
+Read file <corrected_final.err> for stderr output of this job.
+

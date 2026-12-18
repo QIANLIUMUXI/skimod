@@ -1,0 +1,34 @@
+#!/bin/bash
+#BSUB -J corrected_final
+#BSUB -q short
+#BSUB -n 20
+#BSUB -R "span[hosts=1]"
+#BSUB -W 00:15
+#BSUB -o corrected_final.out
+#BSUB -e corrected_final.err
+set -e
+source /polusfs/setenv/setup.SMPI
+export OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+
+echo '=== CPU topology ==='
+lscpu
+grep Cpus_allowed_list /proc/self/status
+if command -v ppc64_cpu >/dev/null 2>&1; then
+    ppc64_cpu --smt
+fi
+
+echo '=== Sequential ==='
+./aligned_seq 800 800
+
+echo '=== OpenMP 20 ==='
+OMP_NUM_THREADS=20 OMP_PLACES=cores OMP_PROC_BIND=spread \
+    ./aligned_omp 800 800
+
+echo '=== MPI 20 ==='
+OMP_NUM_THREADS=1 mpiexec -np 20 -map-by core -bind-to core \
+    ./aligned_mpi_gcc 800 800
+
+echo '=== MPI 20 x OpenMP 8 ==='
+OMP_NUM_THREADS=8 OMP_PLACES=threads OMP_PROC_BIND=close \
+    mpiexec -np 20 -map-by core -bind-to core -report-bindings \
+    ./aligned_mpi_omp_gcc 800 800

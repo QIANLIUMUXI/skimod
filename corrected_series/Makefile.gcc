@@ -1,0 +1,16 @@
+.RECIPEPREFIX = >
+CC=gcc
+HOST_COMP=mpicc
+MPI_INC=$(shell $(HOST_COMP) -show | sed -n 's/.*-I\([^ ]*\).*/\1/p')
+MPI_LIB=$(shell $(HOST_COMP) -show | sed -n 's/.*-L\([^ ]*\).*/\1/p')
+all: aligned_seq aligned_omp aligned_mpi_gcc aligned_mpi_omp_gcc
+aligned_seq: aligned_seq.c aligned_solver.c
+>$(CC) -O3 -std=c99 -o $@ $< -lm
+aligned_omp: aligned_omp.c aligned_solver.c
+>$(CC) -O3 -std=c99 -fopenmp -o $@ $< -lm
+aligned_mpi_gcc: aligned_mpi.c aligned_solver.c
+>$(CC) -O3 -std=c99 -I$(MPI_INC) -o $@ $< -L$(MPI_LIB) -lmpi_ibm -lmpiprofilesupport -pthread -lm
+aligned_mpi_omp_gcc: aligned_mpi_omp.c aligned_solver.c
+>$(CC) -O3 -std=c99 -fopenmp -I$(MPI_INC) -o $@ $< -L$(MPI_LIB) -lmpi_ibm -lmpiprofilesupport -pthread -lm
+.PHONY: all
+

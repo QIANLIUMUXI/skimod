@@ -1,0 +1,20 @@
+#!/bin/bash
+#BSUB -J corrected_cpu
+#BSUB -q short
+#BSUB -n 20
+#BSUB -R "span[hosts=1]"
+#BSUB -W 00:15
+#BSUB -o corrected_cpu.out
+#BSUB -e corrected_cpu.err
+set -e
+source /polusfs/setenv/setup.SMPI
+export OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE
+
+echo '=== OpenMP 20 ==='
+OMP_NUM_THREADS=20 ./aligned_omp 800 800
+
+echo '=== MPI 20 ==='
+OMP_NUM_THREADS=1 mpiexec -np 20 ./aligned_mpi_gcc 800 800
+
+echo '=== MPI 4 x OpenMP 5 ==='
+OMP_NUM_THREADS=5 mpiexec -bind-to none -np 4 ./aligned_mpi_omp_gcc 800 800

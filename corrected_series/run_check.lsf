@@ -1,0 +1,17 @@
+#!/bin/bash
+#BSUB -J physical_corrected
+#BSUB -q short
+#BSUB -n 1
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -W 00:05
+#BSUB -o corrected_check.out
+#BSUB -e corrected_check.err
+set -e
+source /polusfs/setenv/setup.SMPI
+export OMP_NUM_THREADS=1
+for n in 80 400 800; do
+    echo "=== Sequential ${n} x ${n} ==="
+    ./aligned_seq "$n" "$n"
+    echo "=== CUDA ${n} x ${n} ==="
+    mpiexec -np 1 ./aligned_mpi_cuda "$n" "$n"
+done
