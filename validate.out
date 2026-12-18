@@ -1,0 +1,152 @@
+Sender: LSF System <lsfadmin@polus-c4-ib.bmc.hpc.cs.msu.ru>
+Subject: Job 1669051: <physical_check> in cluster <MSUCluster> Done
+
+Job <physical_check> was submitted from host <polus-ib.bmc.hpc.cs.msu.ru> by user <edu-cmc-skmodel26-611-15> in cluster <MSUCluster> at Fri Dec 18 14:26:42 2026
+Job was executed on host(s) <polus-c4-ib.bmc.hpc.cs.msu.ru>, in queue <short>, as user <edu-cmc-skmodel26-611-15> in cluster <MSUCluster> at Fri Dec 18 14:26:42 2026
+</home_edu/edu-cmc-skmodel26-611/edu-cmc-skmodel26-611-15> was used as the home directory.
+</home_edu/edu-cmc-skmodel26-611/edu-cmc-skmodel26-611-15/validation_series> was used as the working directory.
+Started at Fri Dec 18 14:26:42 2026
+Terminated at Fri Dec 18 14:27:04 2026
+Results reported at Fri Dec 18 14:27:04 2026
+
+Your job looked like:
+
+------------------------------------------------------------
+# LSBATCH: User input
+#!/bin/bash
+#BSUB -J physical_check
+#BSUB -q short
+#BSUB -n 1
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -W 00:15
+#BSUB -o validate.out
+#BSUB -e validate.err
+set -e
+source /polusfs/setenv/setup.SMPI
+export OMP_NUM_THREADS=1
+
+for n in 800 3200 6400; do
+    echo "=== Sequential ${n} x ${n} ==="
+    ./aligned_seq "$n" "$n"
+    echo "=== CUDA ${n} x ${n} ==="
+    mpiexec -np 1 ./aligned_mpi_cuda "$n" "$n"
+done
+
+------------------------------------------------------------
+
+Successfully completed.
+
+Resource usage summary:
+
+    CPU time :                                   20.46 sec.
+    Max Memory :                                 2505 MB
+    Average Memory :                             1629.40 MB
+    Total Requested Memory :                     -
+    Delta Memory :                               -
+    Max Swap :                                   -
+    Max Processes :                              4
+    Max Threads :                                5
+    Run time :                                   23 sec.
+    Turnaround time :                            22 sec.
+
+The output (if any) follows:
+
+=== Sequential 800 x 800 ===
+Validation physical interior: relative L2 residual 1.439527285820e-02; max abs residual 5.725894282257e+03
+Aligned fictitious-domain PCG, variant 2
+Grid: M=800 N=800; ranks=1; decomposition=1x1
+Iterations: 134
+Relative preconditioned residual: 9.925953152489e-07
+Solution checksum: 7.052024073664043e-01 7.584650684627328e-01
+Initialization time: 0.034126 s
+Solve time: 2.198834 s
+Rank 0 loop phases: matvec+local dot 1.386805 s; update+local dot 0.668958 s; direction 0.142922 s
+Rank 0 cleanup: 0.000467 s
+Rank 0 process elapsed including MPI finalize: 2.249017 s
+=== CUDA 800 x 800 ===
+Aligned MPI+CUDA fictitious-domain PCG, variant 2
+Grid: M=800 N=800; ranks=1; GPUs/rank visible=1; decomposition=1x1
+Iterations: 134
+Relative preconditioned residual: 9.925953153281e-07
+Solution checksum: 7.052024073672986e-01 7.584650684635326e-01
+Wall time max-rank: 0.122960 s
+Initialization max-rank: 0.070191 s
+Solver loop max-rank: 0.052576 s
+GPU initialization kernels: 0.000162 s
+GPU kernels: 0.036544 s
+GPU-to-host copies: 0.004689 s
+Host-to-GPU copies: 0.000000 s
+MPI halo: 0.000000 s
+MPI collectives: 0.000523 s
+Rank 0 GPU phases: matvec 0.006689 s; update+precondition 0.014171 s; direction 0.004829 s
+Validation physical interior: relative L2 residual 1.439527285935e-02; max abs residual 5.725894282713e+03
+Rank 0 cleanup including MPI finalize: 0.010522 s
+Rank 0 process elapsed including MPI finalize: 0.217708 s
+=== Sequential 3200 x 3200 ===
+Validation physical interior: relative L2 residual 1.108448900045e-01; max abs residual 8.326456705033e+05
+Aligned fictitious-domain PCG, variant 2
+Grid: M=3200 N=3200; ranks=1; decomposition=1x1
+Iterations: 19
+Relative preconditioned residual: 9.536195991967e-07
+Solution checksum: 6.184246734168831e-01 7.210826566315695e-01
+Initialization time: 0.541219 s
+Solve time: 4.833799 s
+Rank 0 loop phases: matvec+local dot 3.165798 s; update+local dot 1.428644 s; direction 0.239296 s
+Rank 0 cleanup: 0.006251 s
+Rank 0 process elapsed including MPI finalize: 5.629335 s
+=== CUDA 3200 x 3200 ===
+Aligned MPI+CUDA fictitious-domain PCG, variant 2
+Grid: M=3200 N=3200; ranks=1; GPUs/rank visible=1; decomposition=1x1
+Iterations: 19
+Relative preconditioned residual: 9.536195995007e-07
+Solution checksum: 6.184246734166432e-01 7.210826566377658e-01
+Wall time max-rank: 0.152945 s
+Initialization max-rank: 0.074023 s
+Solver loop max-rank: 0.076941 s
+GPU initialization kernels: 0.001850 s
+GPU kernels: 0.070400 s
+GPU-to-host copies: 0.002388 s
+Host-to-GPU copies: 0.000000 s
+MPI halo: 0.000000 s
+MPI collectives: 0.000416 s
+Rank 0 GPU phases: matvec 0.012481 s; update+precondition 0.029041 s; direction 0.008142 s
+Validation physical interior: relative L2 residual 1.108448900400e-01; max abs residual 8.326456707541e+05
+Rank 0 cleanup including MPI finalize: 0.012568 s
+Rank 0 process elapsed including MPI finalize: 0.370846 s
+=== Sequential 6400 x 6400 ===
+Validation physical interior: relative L2 residual 2.957067748726e-01; max abs residual 8.788196160959e+06
+Aligned fictitious-domain PCG, variant 2
+Grid: M=6400 N=6400; ranks=1; decomposition=1x1
+Iterations: 7
+Relative preconditioned residual: 8.992056171933e-07
+Solution checksum: 6.155313417813204e-01 7.202052369573291e-01
+Initialization time: 2.159980 s
+Solve time: 7.231214 s
+Rank 0 loop phases: matvec+local dot 4.714476 s; update+local dot 2.162795 s; direction 0.353889 s
+Rank 0 cleanup: 0.024858 s
+Rank 0 process elapsed including MPI finalize: 10.407420 s
+=== CUDA 6400 x 6400 ===
+Aligned MPI+CUDA fictitious-domain PCG, variant 2
+Grid: M=6400 N=6400; ranks=1; GPUs/rank visible=1; decomposition=1x1
+Iterations: 7
+Relative preconditioned residual: 8.992056171214e-07
+Solution checksum: 6.155313417872609e-01 7.202052369584429e-01
+Wall time max-rank: 0.211150 s
+Initialization max-rank: 0.089948 s
+Solver loop max-rank: 0.112759 s
+GPU initialization kernels: 0.007224 s
+GPU kernels: 0.110713 s
+GPU-to-host copies: 0.002942 s
+Host-to-GPU copies: 0.000000 s
+MPI halo: 0.000000 s
+MPI collectives: 0.000282 s
+Rank 0 GPU phases: matvec 0.018146 s; update+precondition 0.042524 s; direction 0.010670 s
+Validation physical interior: relative L2 residual 2.957067748356e-01; max abs residual 8.788196160012e+06
+Rank 0 cleanup including MPI finalize: 0.019637 s
+Rank 0 process elapsed including MPI finalize: 0.823175 s
+
+
+PS:
+
+Read file <validate.err> for stderr output of this job.
+
