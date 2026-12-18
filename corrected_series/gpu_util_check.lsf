@@ -1,0 +1,22 @@
+#!/bin/bash
+#BSUB -J gpu_util_check
+#BSUB -q short
+#BSUB -n 1
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -W 00:05
+#BSUB -o gpu_util_check.out
+#BSUB -e gpu_util_check.err
+set -e
+source /polusfs/setenv/setup.SMPI
+
+echo "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-unset}"
+nvidia-smi -L
+
+nvidia-smi --query-gpu=timestamp,index,uuid,utilization.gpu,memory.used,memory.total --format=csv -lms 100 > corrected_gpu_util.csv &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+
+for i in $(seq 1 10); do
+    echo "=== Run $i ==="
+    OMP_NUM_THREADS=1 mpiexec -np 1 ./aligned_mpi_cuda 800 800
+done
